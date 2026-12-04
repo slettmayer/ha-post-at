@@ -293,3 +293,72 @@ def test_mixed_bare_and_zoned_etas_stay_comparable():
     ]
 
     assert min(etas).isoformat() == "2026-09-22T00:00:00+02:00"
+
+
+def test_authenticated_detail_populates_sender_and_label_fallbacks():
+    detail = deepcopy(DETAIL)
+    detail["shipper"] = None
+    summary = {
+        "sendungsnummer": "0000000000000000000001",
+        "bezeichnung": None,
+        "status": "AN",
+        "isRecipient": True,
+    }
+    auth_detail = {
+        "sender": "AMAZON",
+        "shipmentAlias": "Sendung von AMAZON",
+        "deliveryType": "DELIVERY",
+        "deliveryTypeText": "Entgegennahme an Lieferadresse",
+        "damageReportability": True,
+        "inquiryAvailable": False,
+        "shipmentImgUrl": "https://secure.post.at/storage/example",
+        "preShipper": "PreShipper",
+        "paymentInformation": [{"isPayable": True, "product": "Zoll", "statusText": "Offen"}],
+        "shipmentUserInfo": [{"pillText": "Info", "shipmentUserInfoDesc": "Hinweis"}],
+        "redirectionInformation": {"infoBoxes": [{"shipmentUserInfoDesc": "Abstellgenehmigung"}]},
+        "customsInformation": {
+            "documentUpload": {"isAvailable": True, "instruction": {"titleText": "Upload"}},
+            "documentDownload": {"isAvailable": False},
+            "impediments": [],
+        },
+    }
+
+    parcel = normalize_parcel(summary, detail, LANGUAGE_EN, auth_detail=auth_detail)
+    attrs = parcel.as_attribute()
+
+    assert parcel.sender == "AMAZON"
+    assert parcel.label == "Sendung von AMAZON"
+    assert attrs["delivery_type"] == "DELIVERY"
+    assert attrs["delivery_type_text"] == "Entgegennahme an Lieferadresse"
+    assert attrs["damage_reportability"] is True
+    assert attrs["inquiry_available"] is False
+    assert attrs["shipment_img_url"] == "https://secure.post.at/storage/example"
+    assert attrs["pre_shipper"] == "PreShipper"
+    assert attrs["payment_information"] == [{"isPayable": True, "product": "Zoll", "statusText": "Offen"}]
+    assert attrs["shipment_user_info"] == [{"pillText": "Info", "shipmentUserInfoDesc": "Hinweis"}]
+    assert attrs["redirection_info"] == ["Abstellgenehmigung"]
+    assert attrs["customs_information"] is not None
+    json.dumps(attrs)
+
+
+def test_empty_authenticated_collections_normalise_to_none():
+    auth_detail = {
+        "sender": None,
+        "shipmentAlias": None,
+        "paymentInformation": [],
+        "shipmentUserInfo": [],
+        "redirectionInformation": {"infoBoxes": []},
+        "customsInformation": {
+            "documentUpload": {"isAvailable": False},
+            "documentDownload": {"isAvailable": False},
+            "impediments": [],
+        },
+    }
+
+    parcel = normalize_parcel(SUMMARY, DETAIL, LANGUAGE_EN, auth_detail=auth_detail)
+    assert parcel.sender == "Example Sender"
+    assert parcel.label == "Test Parcel One"
+    assert parcel.payment_information is None
+    assert parcel.shipment_user_info is None
+    assert parcel.redirection_info is None
+    assert parcel.customs_information is None

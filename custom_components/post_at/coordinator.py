@@ -110,7 +110,10 @@ class PostAtCoordinator(TimestampDataUpdateCoordinator[list[Parcel]]):
         if (settled := self._settled.get(code)) is not None:
             return settled
         detail = await self._client.async_get_public_detail(code)
-        parcel = normalize_parcel(summary, detail, self._client.language)
+        auth_detail = await self._client.async_get_authenticated_detail(code)
+        parcel = normalize_parcel(
+            summary, detail, self._client.language, auth_detail=auth_detail
+        )
         # Only `delivered` is final. A returning parcel is also `is_active ==
         # False` -- it no longer counts towards the active poll cadence -- but
         # it is still being scanned, and a reroute or a counter collection can

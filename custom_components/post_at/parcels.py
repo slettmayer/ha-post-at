@@ -14,6 +14,7 @@ def normalize_parcel(
     summary: dict[str, Any],
     detail: dict[str, Any] | None,
     language: str,
+    auth_detail: dict[str, Any] | None = None,
 ) -> Parcel:
     """Build a :class:`Parcel` from one list entry and its public detail.
 
@@ -26,7 +27,33 @@ def normalize_parcel(
     Post has already localised in the reply.
     """
     tracking_code = str(summary.get("sendungsnummer") or "")
-    label = summary.get("bezeichnung") or None
+    auth_sender = (auth_detail or {}).get("sender") or None
+    auth_alias = (auth_detail or {}).get("shipmentAlias") or None
+    label = summary.get("bezeichnung") or auth_alias or None
+    auth = auth_detail or {}
+    delivery_type = auth.get("deliveryType") or None
+    delivery_type_text = auth.get("deliveryTypeText") or None
+    damage_reportability = auth.get("damageReportability")
+    inquiry_available = auth.get("inquiryAvailable")
+    shipment_img_url = auth.get("shipmentImgUrl") or None
+    pre_shipper = auth.get("preShipper") or None
+    payment_info = auth.get("paymentInformation") or None
+    user_info = auth.get("shipmentUserInfo") or None
+    info_boxes = (auth.get("redirectionInformation") or {}).get("infoBoxes") or []
+    redirection_info = [
+        b["shipmentUserInfoDesc"]
+        for b in info_boxes
+        if isinstance(b, dict) and b.get("shipmentUserInfoDesc")
+    ] or None
+    customs_raw = auth.get("customsInformation") or {}
+    upload = customs_raw.get("documentUpload") or {}
+    download = customs_raw.get("documentDownload") or {}
+    impediments = customs_raw.get("impediments") or []
+    customs_info = (
+        customs_raw
+        if (upload.get("isAvailable") or download.get("isAvailable") or impediments)
+        else None
+    )
     url = TRACKING_URL.format(tracking_code=tracking_code)
 
     if detail is None:
@@ -41,11 +68,21 @@ def normalize_parcel(
             eta_end=None,
             eta_time=None,
             eta_text=None,
-            sender=None,
+            sender=auth_sender,
             weight=None,
             dimensions=None,
             last_event=None,
             url=url,
+            delivery_type=delivery_type,
+            delivery_type_text=delivery_type_text,
+            damage_reportability=damage_reportability,
+            inquiry_available=inquiry_available,
+            shipment_img_url=shipment_img_url,
+            pre_shipper=pre_shipper,
+            payment_information=payment_info,
+            shipment_user_info=user_info,
+            redirection_info=redirection_info,
+            customs_information=customs_info,
         )
 
     event = _newest_event(detail.get("sendungsEvents"))
@@ -64,11 +101,21 @@ def normalize_parcel(
         eta_end=_parse_dt(eta.get("endDate")),
         eta_time=eta.get("startTime"),
         eta_text=detail.get("estimatedDeliveryDateText"),
-        sender=shipper.get("name"),
+        sender=shipper.get("name") or auth_sender,
         weight=_as_float(detail.get("weight")),
         dimensions=_dimensions(detail.get("dimensions")),
         last_event=_event_projection(event, language),
         url=url,
+        delivery_type=delivery_type,
+        delivery_type_text=delivery_type_text,
+        damage_reportability=damage_reportability,
+        inquiry_available=inquiry_available,
+        shipment_img_url=shipment_img_url,
+        pre_shipper=pre_shipper,
+        payment_information=payment_info,
+        shipment_user_info=user_info,
+        redirection_info=redirection_info,
+        customs_information=customs_info,
     )
 
 

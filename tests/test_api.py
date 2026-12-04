@@ -12,6 +12,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 from custom_components.post_at.api import PostAtApiClient, PostAtApiError
 from custom_components.post_at.auth import PostAtAuthExpired
 from custom_components.post_at.const import (
+    GRAPHQL_AUTHENTICATED_DETAIL_URL,
     GRAPHQL_AUTHENTICATED_URL,
     GRAPHQL_PUBLIC_URL,
     LANGUAGE_DE,
@@ -184,3 +185,43 @@ async def test_the_client_exposes_its_language():
     with mock_aiohttp_client() as mocker:
         client = PostAtApiClient(make_mock_session(mocker), _auth(), LANGUAGE_DE)
         assert client.language == LANGUAGE_DE
+
+
+async def test_authenticated_detail_returns_shipment_and_sends_bearer_token():
+    with mock_aiohttp_client() as mocker:
+        mocker.post(
+            GRAPHQL_AUTHENTICATED_DETAIL_URL,
+            status=200,
+            json={"data": {"shipment": {"sender": "AMAZON", "shipmentAlias": "Sendung von AMAZON"}}},
+        )
+        detail = await _client(mocker, _auth("ABC")).async_get_authenticated_detail("0000000000000000000001")
+        _method, _url, data, headers = mocker.mock_calls[0]
+
+    assert detail == {"sender": "AMAZON", "shipmentAlias": "Sendung von AMAZON"}
+    assert headers["authorization"] == "Bearer ABC"
+    assert data["variables"] == {"shipmentNumber": "0000000000000000000001"}
+
+
+async def test_authenticated_detail_never_requests_an_address_or_visualization():
+    with mock_aiohttp_client() as mocker:
+        mocker.post(
+            GRAPHQL_AUTHENTICATED_DETAIL_URL,
+            status=200,
+            json={"data": {"shipment": {"sender": "AMAZON"}}},
+        )
+        await _client(mocker).async_get_authenticated_detail("0000000000000000000001")
+        _method, _url, data, _headers = mocker.mock_calls[0]
+
+    query = data["query"].lower()
+    for forbidden in ("recipient", "deliveryaddresstext", "parcelvisualization"):
+        assert forbidden not in query
+
+
+async def test_authenticated_detail_returns_none_on_errors():
+    with mock_aiohttp_client() as mocker:
+        mocker.post(
+            GRAPHQL_AUTHENTICATED_DETAIL_URL,
+            status=400,
+            json={"errors": [{"message": "bad request"}]},
+        )
+        assert await _client(mocker).async_get_authenticated_detail("0000001") is None
