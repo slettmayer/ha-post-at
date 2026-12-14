@@ -20,7 +20,9 @@ import aiohttp
 
 from .auth import PostAtAuthExpired, PostAtSession
 from .const import (
+    AUTHENTICATED_DETAIL_QUERY,
     DETAIL_QUERY,
+    GRAPHQL_AUTHENTICATED_DETAIL_URL,
     GRAPHQL_AUTHENTICATED_URL,
     GRAPHQL_PUBLIC_URL,
     LIST_QUERY,
@@ -111,6 +113,41 @@ class PostAtApiClient:
         if not isinstance(data, dict):
             return None
         shipment = data.get("einzelsendung")
+        return shipment if isinstance(shipment, dict) else None
+
+    async def async_get_authenticated_detail(
+        self, tracking_code: str
+    ) -> dict[str, Any] | None:
+        """Return sender and alias from the authenticated shipment endpoint."""
+        token = await self._auth.async_get_token()
+        async with self._session.post(
+            GRAPHQL_AUTHENTICATED_DETAIL_URL,
+            json={
+                "query": AUTHENTICATED_DETAIL_QUERY,
+                "variables": {"shipmentNumber": tracking_code},
+            },
+            headers={
+                "authorization": f"Bearer {token}",
+                "origin": "https://www.post.at",
+                "accept-language": self._language,
+            },
+        ) as response:
+            status = response.status
+            payload = await _read_json(response)
+
+        if not isinstance(payload, dict) or payload.get("errors"):
+            _LOGGER.debug(
+                "post.at authenticated detail did not resolve %s (HTTP %s)",
+                tracking_code,
+                status,
+            )
+            return None
+        if status != 200:
+            return None
+        data = payload.get("data")
+        if not isinstance(data, dict):
+            return None
+        shipment = data.get("shipment")
         return shipment if isinstance(shipment, dict) else None
 
 

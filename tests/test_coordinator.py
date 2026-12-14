@@ -64,12 +64,15 @@ def _detail(state_key, timestamp=RECENT, eta=None):
     }
 
 
-def _client(shipments, details, language=LANGUAGE_EN):
+def _client(shipments, details, language=LANGUAGE_EN, auth_details=None):
     client = AsyncMock()
     client.language = language
     client.async_list_shipments = AsyncMock(return_value=shipments)
     client.async_get_public_detail = AsyncMock(
         side_effect=lambda code: details.get(code)
+    )
+    client.async_get_authenticated_detail = AsyncMock(
+        side_effect=lambda code: (auth_details or {}).get(code)
     )
     # Sync on the real client, so an AsyncMock here would hand the coordinator
     # a coroutine it never awaits.
@@ -424,3 +427,19 @@ async def test_an_old_delivery_surfacing_late_stays_quiet(hass, entry):
 async def test_a_first_sight_delivery_without_a_timestamp_stays_quiet(hass, entry):
     """A missed notification beats a wrong one."""
     assert await _first_sight(hass, entry, None) == []
+
+
+async def test_coordinator_merges_authenticated_detail_and_caches_delivered(hass, entry):
+    summary = {"sendungsnummer": "0001", "bezeichnung": None, "isRecipient": True}
+    client = _client(
+        [summary],
+        {"0001": _detail("delivered")},
+        auth_details={"0001": {"sender": "AMAZON", "shipmentAlias": "Sendung von AMAZON"}},
+    )
+    coordinator = PostAtCoordinator(hass, entry, client)
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+
+    assert coordinator.data[0].sender == "AMAZON"
+    assert coordinator.data[0].label == "Sendung von AMAZON"
+    assert client.async_get_authenticated_detail.await_count == 1
