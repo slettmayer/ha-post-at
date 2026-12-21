@@ -41,6 +41,16 @@ class Parcel:
     dimensions: dict[str, float] | None
     last_event: dict[str, Any] | None
     url: str
+    delivery_type: str | None = None
+    delivery_type_text: str | None = None
+    damage_reportability: bool | None = None
+    inquiry_available: bool | None = None
+    shipment_img_url: str | None = None
+    pre_shipper: str | None = None
+    payment_information: list[dict[str, Any]] | None = None
+    shipment_user_info: list[dict[str, Any]] | None = None
+    redirection_info: list[str] | None = None
+    customs_information: dict[str, Any] | None = None
 
     @property
     def is_active(self) -> bool:
@@ -69,4 +79,14 @@ class Parcel:
             "dimensions": self.dimensions,
             "last_event": self.last_event,
             "url": self.url,
+            "delivery_type": self.delivery_type,
+            "delivery_type_text": self.delivery_type_text,
+            "damage_reportability": self.damage_reportability,
+            "inquiry_available": self.inquiry_available,
+            "shipment_img_url": self.shipment_img_url,
+            "pre_shipper": self.pre_shipper,
+            "payment_information": self.payment_information,
+            "shipment_user_info": self.shipment_user_info,
+            "redirection_info": self.redirection_info,
+            "customs_information": self.customs_information,
         }

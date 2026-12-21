@@ -96,6 +96,9 @@ def default_language(hass_language: str | None) -> str:
 # has introspection enabled, is what the consumer tracking page uses, and is
 # the only one known to return `trackingStateKey`.
 GRAPHQL_AUTHENTICATED_URL = "https://api.post.at/sendungen/sv/graphqlAuthenticated"
+GRAPHQL_AUTHENTICATED_DETAIL_URL = (
+    "https://api.post.at/sendungen/sv/graphql/authenticated"
+)
 GRAPHQL_PUBLIC_URL = "https://api.post.at/sendungen/sv/graphqlPublic"
 
 # Deep links into the consumer site. These two follow *opposite* conventions,
@@ -144,6 +147,55 @@ query ShipmentPublic($id: String!) {
     sendungsEvents {
       trackingStateKey trackingState trackingDesc text textEn timestamp
       eventcountry eventpostalcode eventPlaceName
+    }
+  }
+}
+"""
+
+AUTHENTICATED_DETAIL_QUERY = """
+query getShipment($shipmentNumber: String!) {
+  shipment(shipmentNumber: $shipmentNumber) {
+    preShipper
+    preShipperShipmentNumber
+    inquiryAvailable
+    damageReportability
+    sender
+    shipmentAlias
+    shipmentImgUrl
+    paymentInformation {
+      isPayable
+      product
+      statusType
+      statusText
+      dueDateText
+    }
+    shipmentUserInfo {
+      pillText
+      shipmentUserInfoDesc
+      shipmentUserInfoTitle
+    }
+    redirectionInformation {
+      infoBoxes {
+        shipmentUserInfoDesc
+      }
+    }
+    deliveryType
+    deliveryTypeText
+    customsInformation {
+      documentUpload {
+        isAvailable
+        instruction {
+          titleText
+          descText
+        }
+      }
+      documentDownload {
+        isAvailable
+      }
+      impediments {
+        titleText
+        descText
+      }
     }
   }
 }
